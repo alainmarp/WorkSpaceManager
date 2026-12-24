@@ -107,6 +107,7 @@ jobs:
         run: dotnet test WorkSpaceManager.sln --configuration Release --no-build --verbosity normal || true
 
   # 4. Generación de SBOM (CycloneDX) y escaneo de seguridad
+  # 4. Generación de SBOM (CycloneDX) y escaneo de seguridad
   sbom-and-security:
     name: SBOM & Security Scan
     runs-on: ubuntu-latest
@@ -120,21 +121,28 @@ jobs:
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
-      - name: Restore ApiGateway (genera project.assets.json para Syft)
-        run: dotnet restore WorkSpaceManager_FullStack/src/Services/ApiGateway/ApiGateway.csproj || true
+      - name: Restore ApiGateway y comprobar project.assets.json
+        run: |
+          dotnet restore WorkSpaceManager_FullStack/src/Services/ApiGateway/ApiGateway.csproj --use-lock-file || true
+          echo "=== Archivos generados en ApiGateway ==="
+          find WorkSpaceManager_FullStack/src/Services/ApiGateway -maxdepth 2
+          echo "=== Paquetes NuGet en ApiGateway ==="
+          dotnet list WorkSpaceManager_FullStack/src/Services/ApiGateway/ApiGateway.csproj package --include-transitive | tee nuget-packages.txt || true
 
       - name: Generar SBOM (CycloneDX) con Syft
         uses: anchore/sbom-action@v0
         with:
-          path: .
+          path: ./WorkSpaceManager_FullStack/src/Services/ApiGateway
           format: cyclonedx-json
           output-file: sbom-workspacemanager.json
 
-      - name: Subir SBOM como artefacto
+      - name: Subir SBOM y listado NuGet como artefactos
         uses: actions/upload-artifact@v4
         with:
           name: sbom-cyclonedx
-          path: sbom-workspacemanager.json
+          path: |
+            sbom-workspacemanager.json
+            nuget-packages.txt
 
       - name: Escanear repositorio con Trivy
         uses: aquasecurity/trivy-action@master
