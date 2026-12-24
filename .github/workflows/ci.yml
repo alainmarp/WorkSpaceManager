@@ -115,6 +115,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      - name: Restore ApiGateway (genera project.assets.json para Syft)
+        run: dotnet restore WorkSpaceManager_FullStack/src/Services/ApiGateway/ApiGateway.csproj || true
+
       - name: Generar SBOM (CycloneDX) con Syft
         uses: anchore/sbom-action@v0
         with:
